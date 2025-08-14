@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adversarial Sokoban - Web Edition</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Header -->
+    <header class="game-header">
+        <div class="header-content">
+            <h1><i class="fas fa-chess-rook"></i> Adversarial Sokoban</h1>
+            <div class="header-controls">
+                <button id="settingsBtn" class="btn btn-secondary">
+                    <i class="fas fa-cog"></i> Settings
+                </button>
+                <button id="helpBtn" class="btn btn-secondary">
+                    <i class="fas fa-question-circle"></i> Help
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <div class="game-container">
+        <!-- Sidebar -->
+        <aside class="game-sidebar">
+            <!-- Game Info Panel -->
+            <div class="panel game-info">
+                <h3><i class="fas fa-info-circle"></i> Game Info</h3>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <label>Current Player</label>
+                        <div id="currentPlayer" class="player-indicator ai">
+                            <i class="fas fa-robot"></i> AI
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <label>Board Size</label>
+                        <span id="boardSize">8×8</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Boxes</label>
+                        <span id="boxCount">3</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Goals</label>
+                        <span id="goalCount">3</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls Panel -->
+            <div class="panel game-controls">
+                <h3><i class="fas fa-gamepad"></i> Controls</h3>
+                <div class="control-buttons">
+                    <button id="newGameBtn" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> New Game
+                    </button>
+                    <button id="undoBtn" class="btn btn-secondary" disabled>
+                        <i class="fas fa-undo"></i> Undo
+                    </button>
+                    <button id="hintBtn" class="btn btn-secondary">
+                        <i class="fas fa-lightbulb"></i> Hint
+                    </button>
+                    <button id="skipBtn" class="btn btn-secondary" disabled>
+                        <i class="fas fa-forward"></i> Skip Turn
+                    </button>
+                    <button id="pauseBtn" class="btn btn-secondary">
+                        <i class="fas fa-pause"></i> Pause
+                    </button>
+                </div>
+                
+                <div class="level-selector">
+                    <label for="levelSelect">Level</label>
+                    <select id="levelSelect">
+                        <option value="small">Small (6×6, 2 boxes)</option>
+                        <option value="standard" selected>Standard (8×8, 3 boxes)</option>
+                        <option value="large">Large (10×10, 4 boxes)</option>
+                        <option value="complex">Complex (10×10, 5 boxes)</option>
+                        <option value="custom">Custom...</option>
+                    </select>
+                </div>
+
+                <div class="difficulty-selector">
+                    <label for="difficultySelect">BOTDifficulty</label>
+                    <select id="difficultySelect">
+                        <option value="easy">Easy (3s, 4 ply)</option>
+                        <option value="medium" selected>Medium (5s, 6 ply)</option>
+                        <option value="hard">Hard (8s, 8 ply)</option>
+                        <option value="expert">Expert (10s, 10 ply)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Game Stats Panel -->
+            <div class="panel game-stats">
+                <h3><i class="fas fa-chart-line"></i> Statistics</h3>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <label>Moves Played</label>
+                        <span id="movesPlayed">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <label>BOT Think Time</label>
+                        <span id="aiThinkTime">0.0s</span>
+                    </div>
+                    <div class="stat-item">
+                        <label>Nodes Searched</label>
+                        <span id="nodesSearched">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <label>Cache Hits</label>
+                        <span id="cacheHits">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Movement Panel -->
+            <div class="panel movement-controls">
+                <h3><i class="fas fa-arrows-alt"></i> Movement</h3>
+                <div class="movement-info">
+                    <p>Use WASD keys or click to move</p>
+                    <div class="key-legend">
+                        <div class="key-row">
+                            <kbd>W</kbd> <span>Up</span>
+                        </div>
+                        <div class="key-row">
+                            <kbd>A</kbd> <span>Left</span>
+                            <kbd>S</kbd> <span>Down</span>
+                            <kbd>D</kbd> <span>Right</span>
+                        </div>
+                        <div class="key-row">
+                            <kbd>Space</kbd> <span>Skip Turn</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="validMoves" class="valid-moves">
+                    <h4>Available Moves:</h4>
+                    <div id="movesList" class="moves-list"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Game Area -->
+        <main class="game-main">
+            <!-- Game Board Container -->
+            <div class="game-board-container">
+                <div class="board-header">
+                    <div class="board-title">
+                        <h2>Game Board</h2>
+                        <div class="board-legend">
+                            <div class="legend-item">
+                                <div class="legend-symbol ai-symbol">A</div>
+                                <span>BOT</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-symbol human-symbol">H</div>
+                                <span>Human</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-symbol box-symbol">B</div>
+                                <span>Box</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-symbol goal-symbol">G</div>
+                                <span>Goal</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-symbol box-on-goal-symbol">★</div>
+                                <span>Box on Goal</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Game Board -->
+                <div id="gameBoard" class="game-board">
+                    <!-- Board cells will be dynamically generated -->
+                </div>
+
+                <!-- BOTThinking Indicator -->
+                <div id="aiThinking" class="ai-thinking hidden">
+                    <div class="thinking-content">
+                        <div class="spinner"></div>
+                        <span>BOTis thinking...</span>
+                        <div class="thinking-stats">
+                            <span id="thinkingTime">0.0s</span>
+                            <span id="thinkingNodes">0 nodes</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game Status -->
+            <div class="game-status">
+                <div id="gameMessage" class="game-message">
+                    Welcome to Adversarial Sokoban! AI's turn to move.
+                </div>
+                <div class="status-indicators">
+                    <div class="indicator" id="gameStatusIndicator">
+                        <i class="fas fa-play"></i> Playing
+                    </div>
+                    <div class="indicator" id="performanceIndicator">
+                        <i class="fas fa-tachometer-alt"></i> <span id="performanceText">Ready</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Dialogs -->
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-cog"></i> Game Settings</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="settings-section">
+                    <h4>Display</h4>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="animationsEnabled" checked>
+                        <span>Enable animations</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="soundEnabled" checked>
+                        <span>Enable sound effects</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="showCoordinates">
+                        <span>Show board coordinates</span>
+                    </label>
+                </div>
+                
+                <div class="settings-section">
+                    <h4>BOTSettings</h4>
+                    <div class="setting-item">
+                        <label for="maxThinkTime">Max Think Time (seconds)</label>
+                        <input type="range" id="maxThinkTime" min="1" max="15" value="5">
+                        <span id="maxThinkTimeValue">5s</span>
+                    </div>
+                    <div class="setting-item">
+                        <label for="maxDepth">Max Search Depth</label>
+                        <input type="range" id="maxDepth" min="3" max="12" value="6">
+                        <span id="maxDepthValue">6</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="saveSettings">Save Settings</button>
+                <button class="btn btn-secondary" id="cancelSettings">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="helpModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-question-circle"></i> How to Play</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="help-section">
+                    <h4>Objective</h4>
+                    <p>This is <strong>Adversarial Sokoban</strong> where you play against an AI:</p>
+                    <ul>
+                        <li><strong>BOTGoal:</strong> Push all boxes onto goal positions</li>
+                        <li><strong>Human Goal:</strong> Prevent the BOTfrom solving the puzzle</li>
+                    </ul>
+                </div>
+                
+                <div class="help-section">
+                    <h4>How to Play</h4>
+                    <ul>
+                        <li>Players alternate turns</li>
+                        <li>Move using <kbd>WASD</kbd> keys or click on the board</li>
+                        <li>Press <kbd>Space</kbd> or click "Skip Turn" to let BOTcontinue playing</li>
+                        <li>You can only push boxes, not pull them</li>
+                        <li>Boxes can't be pushed into walls or other boxes</li>
+                        <li>Try to create deadlocks to win as the human player!</li>
+                    </ul>
+                </div>
+                
+                <div class="help-section">
+                    <h4>Symbols</h4>
+                    <div class="symbol-guide">
+                        <div><strong>A</strong> - BOTPlayer</div>
+                        <div><strong>H</strong> - Human Player (You)</div>
+                        <div><strong>B</strong> - Box</div>
+                        <div><strong>G</strong> - Goal</div>
+                        <div><strong>★</strong> - Box on Goal</div>
+                        <div><strong>#</strong> - Wall</strong></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="closeHelp">Got it!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="gameOverTitle">Game Over</h3>
+            </div>
+            <div class="modal-body">
+                <div id="gameOverContent" class="game-over-content">
+                    <!-- Content will be dynamically generated -->
+                </div>
+                <div class="game-over-stats">
+                    <h4>Game Statistics</h4>
+                    <div class="stats-summary">
+                        <!-- Stats will be populated -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="playAgainBtn">Play Again</button>
+                <button class="btn btn-secondary" id="mainMenuBtn">Main Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="js/sokoban-core.js"></script>
+    <script src="js/ai-agent.js"></script>
+    <script src="js/audio-manager.js"></script>
+    <script src="js/ui-controller.js"></script>
+    <script src="js/game-controller.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
